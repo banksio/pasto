@@ -1,0 +1,49 @@
+services:
+  pocket-id:
+    image: pocketid/pocket-id:v2
+    container_name: pocket-id
+    restart: unless-stopped
+    environment:
+      - APP_URL=https://identity.localhost
+      - ENCRYPTION_KEY=S01FU0VDUkVURVOY1RJT05LRVlGT1JQQVNUTzEyMw==  # 32-byte base64 key
+      - TRUST_PROXY=true
+    volumes:
+      - pocket-id-data:/app/data
+    ports:
+      - "1411:1411"
+    healthcheck:
+      test: ["CMD", "/app/pocket-id", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  garage:
+    image: dxflrs/garage:v2.3.0
+    container_name: garage
+    restart: unless-stopped
+    command: /garage server
+    ports:
+      - "3900:3900"
+      - "3902:3902"
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+
+  garage-init:
+    image: dxflrs/garage:v2.3.0
+    container_name: garage-init
+    restart: "no"
+    depends_on:
+      - garage
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml
+      - ./garage/init-garage.sh:/init-garage.sh
+    entrypoint: ["/bin/sh", "/init-garage.sh"]
+
+volumes:
+  pocket-id-data:
+  garage-meta:
+  garage-data:
+

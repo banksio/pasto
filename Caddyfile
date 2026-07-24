@@ -1,0 +1,24 @@
+identity.localhost {
+    tls internal
+    reverse_proxy localhost:1411
+}
+
+pasto.localhost {
+    tls internal
+
+    # Enable compression for API and static responses
+    encode gzip zstd
+
+    # Route backend API requests (under /api) to the FastAPI server
+    handle /api/* {
+        reverse_proxy localhost:8000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+        }
+    }
+
+    # Route all other requests to the SvelteKit frontend dev server
+    handle {
+        reverse_proxy localhost:5173
+    }
+}

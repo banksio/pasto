@@ -1,0 +1,52 @@
+services:
+  frontend:
+    image: pasto-frontend:${FRONTEND_VERSION:-0.7.1}
+    container_name: pasto-frontend
+    restart: unless-stopped
+    networks:
+      - caddy
+
+  backend:
+    image: pasto-backend:${BACKEND_VERSION:-0.6.0}
+    container_name: pasto-backend
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=sqlite:////app/data/pasto.db
+      - OIDC_ISSUER=${OIDC_ISSUER}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID}
+      - OIDC_VERIFY_SSL=true
+      - LOG_LEVEL=INFO
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - S3_ENDPOINT_URL=http://garage:3900
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID:-pasto-key}
+      - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-pasto-key}
+      - S3_BUCKET_NAME=pasto-images
+      - S3_REGION=garage
+      - ENABLE_AVIF_TRANSCODING=true
+    volumes:
+      - ./data:/app/data
+    networks:
+      - caddy
+    depends_on:
+      - garage
+
+  garage:
+    image: dxflrs/garage:v2.3.0
+    container_name: garage
+    restart: unless-stopped
+    command: /garage server
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    networks:
+      - caddy
+
+volumes:
+  garage-meta:
+  garage-data:
+
+networks:
+  caddy:
+    external: true
+
