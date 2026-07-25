@@ -86,92 +86,90 @@
 	will-change: transform, opacity;
 }
 
-/* Native View Transitions Support */
-::view-transition-group(header-bg) {
-	box-sizing: border-box;
-	animation: none !important;
-	z-index: 40;
-	backdrop-filter: blur(12px);
-	-webkit-backdrop-filter: blur(12px);
-	background-color: rgba(255, 255, 255, 0.8);
-	border-bottom: 1px solid rgba(226, 232, 240, 0.5);
-	border-radius: 0 0 24px 24px;
-	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
-}
-html.dark::view-transition-group(header-bg) {
-	background-color: rgba(24, 24, 27, 0.8);
-	border-bottom: 1px solid rgba(63, 63, 70, 0.4);
-}
-::view-transition-old(header-bg),
-::view-transition-new(header-bg) {
-	opacity: 0 !important;
-}
+@layer transitions {
+	/* 1. Global Group Safeguards */
+	/* Prevent 1px jumping and stretching by clipping groups that have borders/shadows */
+	::view-transition-group(*) {
+		overflow: clip;
+	}
 
-::view-transition-group(main-header) {
-	animation: none !important;
-	z-index: 50; /* Ensure header stays on top */
-}
+	/* 2. Persistent Navbar (header-bg, main-header) */
+	/* Disable animation completely so persistent structural elements don't twitch or crossfade */
+	::view-transition-old(header-bg),
+	::view-transition-new(header-bg),
+	::view-transition-old(main-header),
+	::view-transition-new(main-header) {
+		animation: none;
+	}
 
-::view-transition-old(main-header) {
-	display: none !important;
-}
+	/* Keep header above other transition layers */
+	::view-transition-group(header-bg) {
+		z-index: 40;
+	}
+	::view-transition-group(main-header) {
+		z-index: 50;
+	}
 
-::view-transition-new(main-header) {
-	animation: none !important;
-	mix-blend-mode: normal;
-}
-::view-transition-group(recipe-hero) {
-	animation-duration: 250ms;
-	animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-	border-radius: 0 0 20px 20px;
-}
-@media (min-width: 768px) {
+	/* 3. Hero Image Crossfade (recipe-hero) */
+	/* Override the default plus-lighter blend mode to prevent the "white flash" */
+	/* Keep the old image opaque and just fade the new one on top */
+	::view-transition-old(recipe-hero),
+	::view-transition-new(recipe-hero) {
+		height: 100%;
+		width: 100%;
+		object-fit: cover;
+		mix-blend-mode: normal;
+	}
+
 	::view-transition-group(recipe-hero) {
-		border-radius: 0 0 28px 28px;
+		animation-duration: 250ms;
+		animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+		border-radius: 0 0 20px 20px;
 	}
-}
 
-::view-transition-old(recipe-hero) {
-	animation: none !important;
-	opacity: 1 !important;
-	height: 100%;
-	width: 100%;
-	object-fit: cover;
-	mix-blend-mode: normal;
-}
-::view-transition-new(recipe-hero) {
-	height: 100%;
-	width: 100%;
-	object-fit: cover;
-	mix-blend-mode: normal;
-}
+	@media (min-width: 768px) {
+		::view-transition-group(recipe-hero) {
+			border-radius: 0 0 28px 28px;
+		}
+	}
 
-::view-transition-old(main-content) {
-	animation: 250ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-out;
-	mix-blend-mode: normal;
-	z-index: 1;
-}
-
-::view-transition-new(main-content) {
-	animation: 250ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
-	mix-blend-mode: normal;
-	z-index: 2;
-}
-
-@keyframes vt-fade-out {
-	from {
+	::view-transition-old(recipe-hero) {
+		animation: none;
 		opacity: 1;
 	}
-	to {
-		opacity: 0;
-	}
-}
 
-@keyframes vt-fade-in {
-	from {
-		opacity: 0;
+	::view-transition-new(recipe-hero) {
+		animation: 250ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
 	}
-	to {
-		opacity: 1;
+
+	/* 4. Main Content Fading */
+	::view-transition-old(main-content) {
+		animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-out;
+		mix-blend-mode: normal;
+		z-index: 1;
+	}
+
+	::view-transition-new(main-content) {
+		animation: 250ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
+		mix-blend-mode: normal;
+		z-index: 2;
+	}
+
+	@keyframes vt-fade-out {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+
+	@keyframes vt-fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
 	}
 }
