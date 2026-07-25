@@ -17,10 +17,10 @@
 	} = $props();
 
 	let imageKey = $derived(imageUrl || recipeId);
-	let offlineBlobUrl = $state<string | null>(getCachedBlobUrl(imageUrl || recipeId));
+	let currentSrc = $state<string | null>(getCachedBlobUrl(imageUrl || recipeId));
 	let isOffline = $state(typeof navigator !== 'undefined' ? !navigator.onLine : false);
 	let hasNetError = $state(false);
-	let isLoaded = $state(!!getCachedBlobUrl(imageUrl || recipeId));
+	let isLoaded = $state(!!currentSrc);
 
 	let fullBaseUrl = $derived.by(() => {
 		if (!imageUrl) return '';
@@ -47,7 +47,25 @@
 
 	$effect(() => {
 		let isMounted = true;
-		const currentKey = imageKey;
+		const key = imageKey;
+
+		async function resolveSrc() {
+			if (currentSrc) return;
+
+			// Await IDB (offline-first)
+			const blobUrl = await loadAndCacheImageBlob(key);
+			if (blobUrl && isMounted) {
+				currentSrc = blobUrl;
+				return;
+			}
+
+			// Fallback to network
+			if (!isOffline && isMounted && fullBaseUrl) {
+				currentSrc = fullBaseUrl;
+			}
+		}
+
+		resolveSrc();
 
 		function updateOnlineStatus() {
 			isOffline = !navigator.onLine;
@@ -55,25 +73,6 @@
 
 		window.addEventListener('online', updateOnlineStatus);
 		window.addEventListener('offline', updateOnlineStatus);
-
-		async function checkCache() {
-			if (!currentKey) return;
-			const syncCached = getCachedBlobUrl(currentKey);
-			if (syncCached) {
-				if (isMounted) {
-					offlineBlobUrl = syncCached;
-					isLoaded = true;
-				}
-				return;
-			}
-			const loaded = await loadAndCacheImageBlob(currentKey);
-			if (loaded && isMounted) {
-				offlineBlobUrl = loaded;
-				isLoaded = true;
-			}
-		}
-
-		checkCache();
 
 		return () => {
 			isMounted = false;
@@ -91,12 +90,12 @@
 	}
 </script>
 
-{#if !isOffline && !hasNetError && fullBaseUrl}
-	{#if fullBaseUrl.startsWith('data:') || fullBaseUrl.includes('.')}
+{#if currentSrc && !hasNetError}
+	{#if currentSrc.startsWith('blob:') || currentSrc.startsWith('data:') || currentSrc.includes('.')}
 		<img
-			src={fullBaseUrl}
+			src={currentSrc}
 			{alt}
-			class="{className} transition-opacity duration-150 {isLoaded ? 'opacity-100' : 'opacity-90'}"
+			class="{className} transition-opacity duration-300 ease-out {isLoaded ? 'opacity-100' : 'opacity-0'}"
 			{loading}
 			decoding="auto"
 			onerror={handleImgError}
@@ -108,7 +107,7 @@
 			<img
 				src={jpgUrl}
 				{alt}
-				class="{className} transition-opacity duration-150 {isLoaded ? 'opacity-100' : 'opacity-90'}"
+				class="{className} transition-opacity duration-300 ease-out {isLoaded ? 'opacity-100' : 'opacity-0'}"
 				{loading}
 				decoding="auto"
 				onerror={handleImgError}
@@ -116,19 +115,12 @@
 			/>
 		</picture>
 	{/if}
-{:else if offlineBlobUrl}
-	<img
-		src={offlineBlobUrl}
-		{alt}
-		class="{className} transition-opacity duration-150 {isLoaded ? 'opacity-100' : 'opacity-90'}"
-		{loading}
-		decoding="auto"
-		onload={handleLoad}
-	/>
 {:else if (isOffline || hasNetError) && fullBaseUrl}
 	<div class="{className} bg-slate-200 dark:bg-zinc-800 flex items-center justify-center text-slate-400">
 		<svg class="w-6 h-6 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
 		</svg>
 	</div>
+{:else}
+	<div class="{className} opacity-0"></div>
 {/if}
