@@ -99,11 +99,14 @@
 </script>
 
 {#if currentSrc && !hasNetError}
+	{#if !isLoaded}
+		<div class="absolute inset-0 {className} bg-slate-200 dark:bg-zinc-800 animate-pulse rounded-[inherit]"></div>
+	{/if}
 	{#if currentSrc.startsWith('blob:') || currentSrc.startsWith('data:') || currentSrc.includes('.')}
 		<img
 			src={currentSrc}
 			{alt}
-			class="{className} transition-opacity duration-300 ease-out {isLoaded ? 'opacity-100' : 'opacity-0'}"
+			class="{className} relative z-10 transition-opacity duration-300 ease-out {isLoaded ? 'opacity-100' : 'opacity-0'}"
 			{loading}
 			decoding="auto"
 			onerror={handleImgError}
@@ -115,7 +118,7 @@
 			<img
 				src={jpgUrl}
 				{alt}
-				class="{className} transition-opacity duration-300 ease-out {isLoaded ? 'opacity-100' : 'opacity-0'}"
+				class="{className} relative z-10 transition-opacity duration-300 ease-out {isLoaded ? 'opacity-100' : 'opacity-0'}"
 				{loading}
 				decoding="auto"
 				onerror={handleImgError}

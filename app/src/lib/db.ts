@@ -212,7 +212,8 @@ export async function loadAndCacheImageBlob(key: string): Promise<string | null>
 		}
 	} catch (e) {
 		console.warn('Failed to load or fetch image blob:', e);
-		blobUrlCache.set(key, 'error');
+		// Do NOT cache 'error' on exception (e.g. CORS failure for external images).
+		// We want to return null so it falls back to native <img> tag rendering.
 	}
 	return null;
 }
