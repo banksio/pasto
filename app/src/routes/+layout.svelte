@@ -262,7 +262,7 @@
 	</div>
 {:else}
 	<header
-		style="view-transition-name: none;"
+		style="view-transition-name: main-header;"
 		class="absolute top-0 left-0 right-0 z-40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-zinc-700/40 rounded-b-[24px] shadow-sm transition-colors duration-300 gpu-layer"
 	>
 		<div class="max-w-7xl mx-auto px-6 sm:px-8 h-16 flex items-center justify-between">

@@ -84,6 +84,15 @@
 }
 
 /* Native View Transitions Support */
+::view-transition-group(main-header) {
+	z-index: 50; /* Ensure header stays on top */
+}
+
+::view-transition-old(main-header),
+::view-transition-new(main-header) {
+	animation: none !important;
+	mix-blend-mode: normal;
+}
 ::view-transition-group(recipe-hero) {
 	animation-duration: 250ms;
 	animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
