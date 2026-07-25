@@ -212,8 +212,13 @@ export async function loadAndCacheImageBlob(key: string): Promise<string | null>
 		}
 	} catch (e) {
 		console.warn('Failed to load or fetch image blob:', e);
-		// Do NOT cache 'error' on exception (e.g. CORS failure for external images).
-		// We want to return null so it falls back to native <img> tag rendering.
+		// For external URLs that fail CORS, we can't store them in IndexedDB.
+		// But we CAN store the original URL string in our memory cache so that
+		// subsequent renders know they don't need to await the network fetch and can render immediately.
+		if (key.startsWith('http://') || key.startsWith('https://')) {
+			blobUrlCache.set(key, key);
+			return key;
+		}
 	}
 	return null;
 }

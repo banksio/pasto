@@ -1,3 +1,7 @@
+<script module>
+	const nativelyLoadedUrls = new Set<string>();
+</script>
+
 <script lang="ts">
 	import { getCachedBlobUrl, loadAndCacheImageBlob } from '$lib/db';
 	import { getApiUrl } from '$lib/auth';
@@ -21,7 +25,12 @@
 	let currentSrc = $state<string | null>(initialCache === 'error' ? null : initialCache);
 	let isOffline = $state(typeof navigator !== 'undefined' ? !navigator.onLine : false);
 	let hasNetError = $state(initialCache === 'error');
-	let isLoaded = $state(!!currentSrc);
+	
+	// If it's a blob URL, it's already in memory and renders instantly.
+	// If it's an external URL, only render instantly (no fade) if we've successfully loaded it natively before.
+	let isLoaded = $state(
+		!!currentSrc && (currentSrc.startsWith('blob:') || nativelyLoadedUrls.has(currentSrc))
+	);
 
 	let fullBaseUrl = $derived.by(() => {
 		if (!imageUrl) return '';
@@ -95,11 +104,13 @@
 
 	function handleLoad() {
 		isLoaded = true;
+		if (currentSrc) nativelyLoadedUrls.add(currentSrc);
 	}
 
 	function checkComplete(node: HTMLImageElement) {
 		if (node.complete && node.naturalWidth > 0) {
 			isLoaded = true;
+			if (currentSrc) nativelyLoadedUrls.add(currentSrc);
 		}
 	}
 </script>
