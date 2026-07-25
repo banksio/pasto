@@ -98,7 +98,7 @@
 	border-radius: 0 0 24px 24px;
 	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
 }
-.dark ::view-transition-group(header-bg) {
+html.dark::view-transition-group(header-bg) {
 	background-color: rgba(24, 24, 27, 0.8);
 	border-bottom: 1px solid rgba(63, 63, 70, 0.4);
 }
