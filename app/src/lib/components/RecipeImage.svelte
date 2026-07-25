@@ -96,6 +96,12 @@
 	function handleLoad() {
 		isLoaded = true;
 	}
+
+	function checkComplete(node: HTMLImageElement) {
+		if (node.complete && node.naturalWidth > 0) {
+			isLoaded = true;
+		}
+	}
 </script>
 
 {#if currentSrc && !hasNetError}
@@ -111,6 +117,7 @@
 			decoding="auto"
 			onerror={handleImgError}
 			onload={handleLoad}
+			use:checkComplete
 		/>
 	{:else}
 		<picture>
@@ -123,6 +130,7 @@
 				decoding="auto"
 				onerror={handleImgError}
 				onload={handleLoad}
+				use:checkComplete
 			/>
 		</picture>
 	{/if}
