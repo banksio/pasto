@@ -171,7 +171,7 @@ export async function syncRecipes(): Promise<{ success: boolean; offline: boolea
 const blobUrlCache = new Map<string, string>();
 
 /**
- * Returns a cached Object URL synchronously if already loaded in memory.
+ * Returns a cached Object URL synchronously if already loaded in memory, or 'error' if it failed.
  */
 export function getCachedBlobUrl(key: string | null | undefined): string | null {
 	if (!key) return null;
@@ -184,17 +184,35 @@ export function getCachedBlobUrl(key: string | null | undefined): string | null 
 export async function loadAndCacheImageBlob(key: string): Promise<string | null> {
 	if (!key) return null;
 	const existing = blobUrlCache.get(key);
-	if (existing) return existing;
+	if (existing) return existing === 'error' ? null : existing;
 
 	try {
-		const blob = await getLocalImageBlob(key);
+		let blob = await getLocalImageBlob(key);
+
+		// If not in IDB, and we're online, fetch it directly now so the preloader waits for it!
+		if (!blob && typeof window !== 'undefined' && navigator.onLine) {
+			const baseUrl = getApiUrl().replace(/\/api\/?$/, '');
+			const fullUrl = key.startsWith('/') ? `${baseUrl}${key}` : key;
+			const response = await fetch(fullUrl);
+			if (response.ok) {
+				blob = await response.blob();
+				// Save it in the background so it's there next time
+				saveLocalImageBlob(key, blob).catch((e) => console.warn('Failed background save', e));
+			} else {
+				// Cache the failure so we don't retry in the component and can instantly show a placeholder
+				blobUrlCache.set(key, 'error');
+				return null;
+			}
+		}
+
 		if (blob) {
 			const objectUrl = URL.createObjectURL(blob);
 			blobUrlCache.set(key, objectUrl);
 			return objectUrl;
 		}
 	} catch (e) {
-		console.warn('Failed to load image blob from IndexedDB:', e);
+		console.warn('Failed to load or fetch image blob:', e);
+		blobUrlCache.set(key, 'error');
 	}
 	return null;
 }

@@ -17,9 +17,10 @@
 	} = $props();
 
 	let imageKey = $derived(imageUrl || recipeId);
-	let currentSrc = $state<string | null>(getCachedBlobUrl(imageUrl || recipeId));
+	let initialCache = getCachedBlobUrl(imageUrl || recipeId);
+	let currentSrc = $state<string | null>(initialCache === 'error' ? null : initialCache);
 	let isOffline = $state(typeof navigator !== 'undefined' ? !navigator.onLine : false);
-	let hasNetError = $state(false);
+	let hasNetError = $state(initialCache === 'error');
 	let isLoaded = $state(!!currentSrc);
 
 	let fullBaseUrl = $derived.by(() => {
@@ -50,18 +51,25 @@
 		const key = imageKey;
 
 		async function resolveSrc() {
-			if (currentSrc) return;
+			if (currentSrc || hasNetError) return;
 
-			// Await IDB (offline-first)
+			// Await IDB (offline-first). This will return 'error' if it fails to fetch/load.
 			const blobUrl = await loadAndCacheImageBlob(key);
-			if (blobUrl && isMounted) {
-				currentSrc = blobUrl;
-				return;
-			}
+			
+			if (isMounted) {
+				if (blobUrl === 'error') {
+					hasNetError = true;
+					return;
+				}
+				if (blobUrl) {
+					currentSrc = blobUrl;
+					return;
+				}
 
-			// Fallback to network
-			if (!isOffline && isMounted && fullBaseUrl) {
-				currentSrc = fullBaseUrl;
+				// If it wasn't in IDB but didn't explicitly error, fallback to network
+				if (!isOffline && fullBaseUrl) {
+					currentSrc = fullBaseUrl;
+				}
 			}
 		}
 
@@ -122,5 +130,5 @@
 		</svg>
 	</div>
 {:else}
-	<div class="{className} opacity-0"></div>
+	<div class="{className} bg-slate-200 dark:bg-zinc-800 animate-pulse"></div>
 {/if}
