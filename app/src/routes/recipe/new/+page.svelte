@@ -79,41 +79,43 @@
 			</p>
 		</div>
 
-		{#if mode === 'choose'}
-			<div class="chooser-grid" in:fly={{ y: 15, duration: 250 }} out:fade={{ duration: 150 }}>
-				<button type="button" class="chooser-card" onclick={() => (mode = 'ocr')}>
-					<div class="chooser-icon teal-icon">
-						<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><circle cx="12" cy="13" r="3"/><path d="m16 17-2.09-2.09"/></svg>
-					</div>
-					<h3 class="chooser-title">Scan a Recipe</h3>
-					<p class="chooser-desc">Upload a photo of a recipe book, handwriting, or printout. Gemma 4 will extract everything automatically.</p>
-				</button>
-				<button type="button" class="chooser-card" onclick={() => (mode = 'form')}>
-					<div class="chooser-icon slate-icon">
-						<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-					</div>
-					<h3 class="chooser-title">Enter Manually</h3>
-					<p class="chooser-desc">Type in your recipe from scratch with full control over every detail.</p>
-				</button>
-			</div>
-		{:else if mode === 'ocr'}
-			<div in:fly={{ y: 15, duration: 250 }} out:fade={{ duration: 150 }}>
-				<OcrUploader onOcrParsed={handleOcrParsed} />
-			</div>
-		{:else if mode === 'form'}
-			<div in:fly={{ y: 15, duration: 250 }} out:fade={{ duration: 150 }}>
-				{#if showOcrBanner}
-					<div class="ocr-banner">
-						<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-						<span>Recipe scanned successfully! We've pre-filled the fields below — feel free to review and adjust.</span>
-						<button type="button" class="ocr-banner-close" aria-label="Close banner" onclick={() => showOcrBanner = false}>
-							<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-						</button>
-					</div>
-				{/if}
-				<RecipeForm initialRecipe={ocrInitialRecipe} isEdit={false} />
-			</div>
-		{/if}
+		<div class="mode-container">
+			{#if mode === 'choose'}
+				<div class="mode-view chooser-grid" in:fly={{ y: 8, duration: 200, delay: 60 }} out:fade={{ duration: 140 }}>
+					<button type="button" class="chooser-card" onclick={() => (mode = 'ocr')}>
+						<div class="chooser-icon teal-icon">
+							<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><circle cx="12" cy="13" r="3"/><path d="m16 17-2.09-2.09"/></svg>
+						</div>
+						<h3 class="chooser-title">Scan a Recipe</h3>
+						<p class="chooser-desc">Upload a photo of a recipe book, handwriting, or printout. Gemma 4 will extract everything automatically.</p>
+					</button>
+					<button type="button" class="chooser-card" onclick={() => (mode = 'form')}>
+						<div class="chooser-icon slate-icon">
+							<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+						</div>
+						<h3 class="chooser-title">Enter Manually</h3>
+						<p class="chooser-desc">Type in your recipe from scratch with full control over every detail.</p>
+					</button>
+				</div>
+			{:else if mode === 'ocr'}
+				<div class="mode-view" in:fly={{ y: 8, duration: 200, delay: 60 }} out:fade={{ duration: 140 }}>
+					<OcrUploader onOcrParsed={handleOcrParsed} />
+				</div>
+			{:else if mode === 'form'}
+				<div class="mode-view" in:fly={{ y: 8, duration: 200, delay: 60 }} out:fade={{ duration: 140 }}>
+					{#if showOcrBanner}
+						<div class="ocr-banner">
+							<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+							<span>Recipe scanned successfully! We've pre-filled the fields below — feel free to review and adjust.</span>
+							<button type="button" class="ocr-banner-close" aria-label="Close banner" onclick={() => showOcrBanner = false}>
+								<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+							</button>
+						</div>
+					{/if}
+					<RecipeForm initialRecipe={ocrInitialRecipe} isEdit={false} />
+				</div>
+			{/if}
+		</div>
 	</div>
 </div>
 
@@ -131,7 +133,7 @@
 		left: 0;
 		right: 0;
 		height: 120px;
-		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #fdf8f0 100%);
+		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #e6f4f1 100%);
 		border-bottom-left-radius: 2rem;
 		border-bottom-right-radius: 2rem;
 		z-index: 0;
@@ -161,6 +163,19 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2rem;
+	}
+
+	.mode-container {
+		display: grid;
+		grid-template-areas: 'mode-stack';
+		width: 100%;
+	}
+
+	.mode-view {
+		grid-area: mode-stack;
+		width: 100%;
+		align-self: start;
+		will-change: opacity, transform;
 	}
 
 	.page-toolbar {
@@ -262,14 +277,20 @@
 		border-radius: 1.5rem;
 		padding: 2.5rem 2rem;
 		cursor: pointer;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
 		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.025);
+		will-change: transform;
 	}
 
 	.chooser-card:hover {
 		transform: translateY(-4px) scale(1.01);
 		border-color: #147A73;
 		box-shadow: 0 20px 25px -5px rgba(20, 122, 115, 0.1), 0 8px 10px -6px rgba(20, 122, 115, 0.05);
+	}
+
+	.chooser-card:active {
+		transform: translateY(0) scale(0.98);
+		transition-duration: 0.08s;
 	}
 
 	@media (prefers-color-scheme: dark) {

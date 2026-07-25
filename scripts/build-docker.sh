@@ -36,20 +36,23 @@ echo "API URL:          $API_URL"
 echo "Export to tar:    $( [ "$EXPORT_TAR" -eq 1 ] && echo "Yes" || echo "No" )"
 echo "=========================================="
 
-# 1. Build frontend image
-echo "Building pasto-frontend:$FRONTEND_VERSION..."
+# 1. Build frontend and backend images simultaneously
+echo "Building pasto-frontend:$FRONTEND_VERSION and pasto-backend:$BACKEND_VERSION in parallel..."
 docker buildx build \
   --build-arg PUBLIC_API_URL="$API_URL" \
   --load \
   -t pasto-frontend:$FRONTEND_VERSION \
-  app/
+  app/ &
+FRONTEND_PID=$!
 
-# 2. Build backend image
-echo "Building pasto-backend:$BACKEND_VERSION..."
 docker buildx build \
   --load \
   -t pasto-backend:$BACKEND_VERSION \
-  server/
+  server/ &
+BACKEND_PID=$!
+
+wait $FRONTEND_PID
+wait $BACKEND_PID
 
 echo "------------------------------------------"
 echo "Build complete!"

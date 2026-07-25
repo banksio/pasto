@@ -501,7 +501,7 @@
 		width: 100%;
 		height: 180px;
 		overflow: hidden;
-		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #fdf8f0 100%);
+		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #e6f4f1 100%);
 		margin-top: -64px; /* pull up behind the 4rem/64px navbar */
 		z-index: 0; /* sit beneath the z-40 navbar */
 		border-radius: 0 0 20px 20px;

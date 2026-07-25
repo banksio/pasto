@@ -146,7 +146,7 @@
 		margin-top: -64px;
 		z-index: 0;
 		height: 120px;
-		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #fdf8f0 100%);
+		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #e6f4f1 100%);
 		border-radius: 0 0 20px 20px;
 		position: relative;
 	}
