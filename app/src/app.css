@@ -123,16 +123,16 @@ html.dark::view-transition-group(header-bg) {
 ::view-transition-group(recipe-hero) {
 	animation-duration: 250ms;
 	animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+	background-color: #1a1a1a; /* Prevents white flash during crossfade */
+	border-radius: 0 0 20px 20px;
+}
+@media (min-width: 768px) {
+	::view-transition-group(recipe-hero) {
+		border-radius: 0 0 28px 28px;
+	}
 }
 
-::view-transition-old(recipe-hero) {
-	animation: none !important;
-	opacity: 1 !important;
-	height: 100%;
-	width: 100%;
-	object-fit: cover;
-	mix-blend-mode: normal;
-}
+::view-transition-old(recipe-hero),
 ::view-transition-new(recipe-hero) {
 	height: 100%;
 	width: 100%;
