@@ -89,67 +89,67 @@
 @layer transitions {
 	/* 1. Global Group Safeguards */
 	/* Prevent 1px jumping and stretching by clipping groups that have borders/shadows */
-	::view-transition-group(*) {
+	html::view-transition-group(*) {
 		overflow: clip;
 	}
 
 	/* 2. Persistent Navbar (header-bg, main-header) */
 	/* Disable animation completely so persistent structural elements don't twitch or crossfade */
-	::view-transition-old(header-bg),
-	::view-transition-new(header-bg),
-	::view-transition-old(main-header),
-	::view-transition-new(main-header) {
+	html::view-transition-old(header-bg),
+	html::view-transition-new(header-bg),
+	html::view-transition-old(main-header),
+	html::view-transition-new(main-header) {
 		animation: none;
 	}
 
 	/* Keep header above other transition layers */
-	::view-transition-group(header-bg) {
+	html::view-transition-group(header-bg) {
 		z-index: 40;
 	}
-	::view-transition-group(main-header) {
+	html::view-transition-group(main-header) {
 		z-index: 50;
 	}
 
 	/* 3. Hero Image Crossfade (recipe-hero) */
 	/* Override the default plus-lighter blend mode to prevent the "white flash" */
 	/* Keep the old image opaque and just fade the new one on top */
-	::view-transition-old(recipe-hero),
-	::view-transition-new(recipe-hero) {
+	html::view-transition-old(recipe-hero),
+	html::view-transition-new(recipe-hero) {
 		height: 100%;
 		width: 100%;
 		object-fit: cover;
 		mix-blend-mode: normal;
 	}
 
-	::view-transition-group(recipe-hero) {
+	html::view-transition-group(recipe-hero) {
 		animation-duration: 250ms;
 		animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 		border-radius: 0 0 20px 20px;
 	}
 
 	@media (min-width: 768px) {
-		::view-transition-group(recipe-hero) {
+		html::view-transition-group(recipe-hero) {
 			border-radius: 0 0 28px 28px;
 		}
 	}
 
-	::view-transition-old(recipe-hero) {
+	html::view-transition-old(recipe-hero) {
 		animation: none;
 		opacity: 1;
 	}
 
-	::view-transition-new(recipe-hero) {
+	html::view-transition-new(recipe-hero) {
 		animation: 250ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
 	}
 
 	/* 4. Main Content Fading */
-	::view-transition-old(main-content) {
+	html::view-transition-old(main-content) {
 		animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-out;
 		mix-blend-mode: normal;
 		z-index: 1;
 	}
 
-	::view-transition-new(main-content) {
+	html::view-transition-new(main-content) {
 		animation: 250ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
 		mix-blend-mode: normal;
 		z-index: 2;
