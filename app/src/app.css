@@ -85,6 +85,7 @@
 
 /* Native View Transitions Support */
 ::view-transition-group(header-bg) {
+	animation: none !important;
 	z-index: 40;
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
@@ -103,6 +104,7 @@
 }
 
 ::view-transition-group(main-header) {
+	animation: none !important;
 	z-index: 50; /* Ensure header stays on top */
 }
 
