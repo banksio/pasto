@@ -84,8 +84,30 @@
 }
 
 /* Native View Transitions Support */
-::view-transition-old(root),
+::view-transition-old(root) {
+	animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-out;
+	mix-blend-mode: normal;
+}
+
 ::view-transition-new(root) {
-	animation-duration: 200ms;
-	animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+	animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
+	mix-blend-mode: normal;
+}
+
+@keyframes vt-fade-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes vt-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
 }
