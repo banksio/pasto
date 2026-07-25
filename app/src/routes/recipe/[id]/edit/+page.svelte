@@ -67,8 +67,6 @@
 </svelte:head>
 
 <div class="edit-recipe-root">
-	<div class="page-hero"></div>
-	
 	<div class="page-content">
 		<div class="page-toolbar">
 			<a href="/recipe/{$page.params.id}" class="toolbar-btn">
@@ -142,19 +140,10 @@
 		position: relative;
 	}
 
-	.page-hero {
-		margin-top: -64px;
-		z-index: 0;
-		height: 120px;
-		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #e6f4f1 100%);
-		border-radius: 0 0 20px 20px;
-		position: relative;
-	}
-
 	.page-content {
 		max-width: 960px;
 		margin: 0 auto;
-		padding: 0 16px 60px;
+		padding: 24px 16px 60px;
 		width: 100%;
 		position: relative;
 		z-index: 1;
@@ -162,18 +151,8 @@
 	}
 
 	@media (min-width: 768px) {
-		.page-hero {
-			height: 160px;
-			border-radius: 0 0 28px 28px;
-		}
 		.page-content {
-			padding: 0 24px 60px;
-		}
-	}
-
-	@media (prefers-color-scheme: dark) {
-		.page-hero {
-			background: linear-gradient(135deg, #1a1a1a 0%, #141414 50%, #111111 100%);
+			padding: 32px 24px 60px;
 		}
 	}
 

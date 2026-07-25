@@ -50,7 +50,6 @@
 </svelte:head>
 
 <div class="new-recipe-root">
-	<div class="page-hero"></div>
 	<div class="page-content">
 		<div class="page-toolbar">
 			{#if mode === 'choose'}
@@ -125,32 +124,6 @@
 		flex-direction: column;
 		width: 100%;
 		min-height: 100vh;
-	}
-
-	.page-hero {
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		height: 120px;
-		background: linear-gradient(135deg, #e8f5f3 0%, #f0faf8 50%, #e6f4f1 100%);
-		border-bottom-left-radius: 2rem;
-		border-bottom-right-radius: 2rem;
-		z-index: 0;
-		margin-top: -64px;
-		padding-top: 64px;
-	}
-
-	@media (min-width: 768px) {
-		.page-hero {
-			height: 160px;
-		}
-	}
-
-	@media (prefers-color-scheme: dark) {
-		.page-hero {
-			background: linear-gradient(135deg, #1a1a1a 0%, #141414 50%, #111111 100%);
-		}
 	}
 
 	.page-content {

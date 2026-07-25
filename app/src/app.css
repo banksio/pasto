@@ -84,12 +84,18 @@
 }
 
 /* Native View Transitions Support */
-::view-transition-old(root) {
-	animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-out;
+::view-transition-old(main-header),
+::view-transition-new(main-header) {
+	animation: none !important;
 	mix-blend-mode: normal;
 }
 
-::view-transition-new(root) {
+::view-transition-old(main-content) {
+	animation: 160ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-out;
+	mix-blend-mode: normal;
+}
+
+::view-transition-new(main-content) {
 	animation: 200ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
 	mix-blend-mode: normal;
 }
