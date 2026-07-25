@@ -87,9 +87,11 @@
 ::view-transition-group(header-bg) {
 	z-index: 40;
 	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
 	background-color: rgba(255, 255, 255, 0.8);
 	border-bottom: 1px solid rgba(226, 232, 240, 0.5);
 	border-radius: 0 0 24px 24px;
+	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
 }
 .dark ::view-transition-group(header-bg) {
 	background-color: rgba(24, 24, 27, 0.8);
@@ -97,7 +99,7 @@
 }
 ::view-transition-old(header-bg),
 ::view-transition-new(header-bg) {
-	display: none !important;
+	opacity: 0 !important;
 }
 
 ::view-transition-group(main-header) {
