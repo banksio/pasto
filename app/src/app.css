@@ -85,6 +85,7 @@
 
 /* Native View Transitions Support */
 ::view-transition-group(header-bg) {
+	box-sizing: border-box;
 	animation: none !important;
 	z-index: 40;
 	backdrop-filter: blur(12px);
