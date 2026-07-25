@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { getLocalRecipes, saveLocalRecipe, type Recipe } from '$lib/db';
+	import { getLocalRecipes, saveLocalRecipe, preloadRecipeImagesToMemory, type Recipe } from '$lib/db';
 	import { MOCK_RECIPES } from '$lib/mockRecipes';
 	import { searchQuery } from '$lib/searchStore';
 	import HeroBanner from '$lib/components/HeroBanner.svelte';
@@ -10,7 +10,7 @@
 
 	// Component reactive states using Svelte 5 runes
 	let recipes = $state<Recipe[]>([]);
-	let isLoadingRecipes = $state(false);
+	let isLoadingRecipes = $state(true);
 
 	// Sidebar filter states
 	let selectedTime = $state<string | null>(null);
@@ -35,6 +35,9 @@
 				}
 				fetched = await getLocalRecipes();
 			}
+
+			// Preload images to memory cache before rendering grid to prevent flash/grey boxes
+			await preloadRecipeImagesToMemory(fetched);
 
 			recipes = fetched;
 

@@ -1,0 +1,301 @@
+import { getAccessToken, getApiUrl } from './auth';
+
+// Ingredient interface
+export interface Ingredient {
+	quantity: number | null;
+	unit: string;
+	name: string;
+}
+
+// Recipe interface
+export interface Recipe {
+	id: string;
+	title: string;
+	description: string | null;
+	prep_time_minutes: number | null;
+	cook_time_minutes: number | null;
+	servings: number | null;
+	image_url: string | null;
+	calories_per_serving?: number | null;
+	ingredients: (string | Ingredient)[];
+	instructions: string[];
+	author_id: string;
+	is_public?: boolean;
+	created_at: string;
+	updated_at: string;
+}
+
+// Database configuration
+const DB_VERSION = 2;
+const STORE_NAME = 'recipes';
+const STORE_IMAGES = 'images';
+
+function getDBName(): string {
+	if (typeof window !== 'undefined' && localStorage.getItem('pasto_guest_mode') === 'true') {
+		return 'pasto-demo-db';
+	}
+	return 'pasto-db';
+}
+
+// Open / initialize IndexedDB
+function getDB(): Promise<IDBDatabase> {
+	return new Promise((resolve, reject) => {
+		const request = indexedDB.open(getDBName(), DB_VERSION);
+		request.onupgradeneeded = () => {
+			const db = request.result;
+			if (!db.objectStoreNames.contains(STORE_NAME)) {
+				db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+			}
+			if (!db.objectStoreNames.contains(STORE_IMAGES)) {
+				db.createObjectStore(STORE_IMAGES);
+			}
+		};
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Save a recipe to IndexedDB
+export async function saveLocalRecipe(recipe: Recipe): Promise<void> {
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_NAME, 'readwrite');
+		const store = transaction.objectStore(STORE_NAME);
+		const request = store.put(recipe);
+		request.onsuccess = () => resolve();
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Retrieve all recipes from IndexedDB
+export async function getLocalRecipes(): Promise<Recipe[]> {
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_NAME, 'readonly');
+		const store = transaction.objectStore(STORE_NAME);
+		const request = store.getAll();
+		request.onsuccess = () => resolve(request.result || []);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Retrieve a single recipe from IndexedDB
+export async function getLocalRecipe(id: string): Promise<Recipe | null> {
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_NAME, 'readonly');
+		const store = transaction.objectStore(STORE_NAME);
+		const request = store.get(id);
+		request.onsuccess = () => resolve(request.result || null);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Delete a single recipe from IndexedDB
+export async function deleteLocalRecipe(id: string): Promise<void> {
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_NAME, 'readwrite');
+		const store = transaction.objectStore(STORE_NAME);
+		const request = store.delete(id);
+		request.onsuccess = () => resolve();
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Clear all local recipe records
+export async function clearLocalRecipes(): Promise<void> {
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_NAME, 'readwrite');
+		const store = transaction.objectStore(STORE_NAME);
+		const request = store.clear();
+		request.onsuccess = () => resolve();
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Synchronize local IndexedDB cache with the remote FastAPI server
+export async function syncRecipes(): Promise<{ success: boolean; offline: boolean }> {
+	// 1. If navigator offline, skip remote sync and report offline status
+	if (!navigator.onLine) {
+		return { success: true, offline: true };
+	}
+
+	const token = await getAccessToken();
+	if (!token) return { success: false, offline: false };
+
+	try {
+		const controller = new AbortController();
+		const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+		// 2. Query the API with a 5-second timeout
+		const response = await fetch(`${getApiUrl()}/v1/recipes/`, {
+			headers: {
+				Authorization: `Bearer ${token}`
+			},
+			signal: controller.signal
+		});
+		clearTimeout(timeoutId);
+
+		if (!response.ok) {
+			throw new Error(`Server returned HTTP ${response.status}`);
+		}
+
+		const serverRecipes: Recipe[] = await response.json();
+
+		// 3. Refresh IndexedDB contents
+		await clearLocalRecipes();
+		for (const recipe of serverRecipes) {
+			await saveLocalRecipe(recipe);
+		}
+
+		// Background caching of recipe images for offline database support
+		cacheRecipeImages(serverRecipes).catch((err) =>
+			console.warn('Failed to pre-cache recipe images:', err)
+		);
+
+		// Notify components to update UI grid with synced data
+		if (typeof window !== 'undefined') {
+			window.dispatchEvent(new CustomEvent('pasto:recipes-updated'));
+		}
+
+		return { success: true, offline: false };
+	} catch (err) {
+		console.error('Failed to sync recipes with API:', err);
+		return { success: false, offline: true };
+	}
+}
+
+// In-memory object URL cache mapping image keys/urls to created Object URLs
+const blobUrlCache = new Map<string, string>();
+
+/**
+ * Returns a cached Object URL synchronously if already loaded in memory.
+ */
+export function getCachedBlobUrl(key: string | null | undefined): string | null {
+	if (!key) return null;
+	return blobUrlCache.get(key) || null;
+}
+
+/**
+ * Retrieves an image Blob from IndexedDB or memory cache, creating and caching an Object URL.
+ */
+export async function loadAndCacheImageBlob(key: string): Promise<string | null> {
+	if (!key) return null;
+	const existing = blobUrlCache.get(key);
+	if (existing) return existing;
+
+	try {
+		const blob = await getLocalImageBlob(key);
+		if (blob) {
+			const objectUrl = URL.createObjectURL(blob);
+			blobUrlCache.set(key, objectUrl);
+			return objectUrl;
+		}
+	} catch (e) {
+		console.warn('Failed to load image blob from IndexedDB:', e);
+	}
+	return null;
+}
+
+/**
+ * Pre-populates the in-memory object URL cache for a list of recipes.
+ * Await this before rendering a list of recipes to guarantee synchronous, instant image rendering without flashes.
+ */
+export async function preloadRecipeImagesToMemory(recipes: Recipe[]): Promise<void> {
+	if (typeof window === 'undefined') return;
+	const promises = recipes.map(async (recipe) => {
+		if (recipe.image_url) {
+			await loadAndCacheImageBlob(recipe.image_url);
+		}
+	});
+	await Promise.allSettled(promises);
+}
+
+// Save an image Blob to IndexedDB for offline access
+export async function saveLocalImageBlob(key: string, blob: Blob): Promise<void> {
+	if (typeof window !== 'undefined') {
+		const objectUrl = URL.createObjectURL(blob);
+		blobUrlCache.set(key, objectUrl);
+	}
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_IMAGES, 'readwrite');
+		const store = transaction.objectStore(STORE_IMAGES);
+		const request = store.put(blob, key);
+		request.onsuccess = () => resolve();
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Retrieve an image Blob from IndexedDB
+export async function getLocalImageBlob(key: string): Promise<Blob | null> {
+	const db = await getDB();
+	return new Promise((resolve, reject) => {
+		const transaction = db.transaction(STORE_IMAGES, 'readonly');
+		const store = transaction.objectStore(STORE_IMAGES);
+		const request = store.get(key);
+		request.onsuccess = () => resolve(request.result || null);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Pre-fetch and cache remote images in IndexedDB for offline access
+export async function cacheRecipeImages(recipes: Recipe[]): Promise<void> {
+	if (typeof window === 'undefined' || !navigator.onLine) return;
+
+	for (const recipe of recipes) {
+		if (!recipe.image_url) continue;
+
+		try {
+			const existing = await getLocalImageBlob(recipe.image_url);
+			if (existing) {
+				if (!blobUrlCache.has(recipe.image_url)) {
+					const objectUrl = URL.createObjectURL(existing);
+					blobUrlCache.set(recipe.image_url, objectUrl);
+					blobUrlCache.set(recipe.id, objectUrl);
+				}
+				continue;
+			}
+
+			// Fetch remote image and cache blob
+			const baseUrl = getApiUrl().replace(/\/api\/?$/, '');
+			const fullUrl = recipe.image_url.startsWith('/')
+				? `${baseUrl}${recipe.image_url}`
+				: recipe.image_url;
+
+			const response = await fetch(fullUrl);
+			if (response.ok) {
+				const blob = await response.blob();
+				const objectUrl = URL.createObjectURL(blob);
+				blobUrlCache.set(recipe.image_url, objectUrl);
+				blobUrlCache.set(recipe.id, objectUrl);
+				await saveLocalImageBlob(recipe.image_url, blob);
+				await saveLocalImageBlob(recipe.id, blob);
+			}
+		} catch (err) {
+			console.warn(`Failed to cache image for recipe ${recipe.id}:`, err);
+		}
+	}
+}
+
+// Fetch a single public or accessible recipe from the remote server by ID
+export async function fetchRemotePublicRecipe(id: string): Promise<Recipe | null> {
+	if (typeof window === 'undefined' || !navigator.onLine) return null;
+	try {
+		const token = await getAccessToken();
+		const headers: Record<string, string> = {};
+		if (token) {
+			headers['Authorization'] = `Bearer ${token}`;
+		}
+		const response = await fetch(`${getApiUrl()}/v1/recipes/${id}`, { headers });
+		if (response.ok) {
+			const recipe: Recipe = await response.json();
+			return recipe;
+		}
+	} catch (err) {
+		console.error('Failed to fetch remote public recipe:', err);
+	}
+	return null;
+}
