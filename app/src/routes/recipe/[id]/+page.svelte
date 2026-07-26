@@ -213,7 +213,7 @@
 	</div>
 {:else}
 	<!-- Hero image — pulled up behind the navbar via negative margin -->
-	<div class="recipe-hero" style="view-transition-name: recipe-hero;">
+	<div class="recipe-hero" data-view-transition="recipe-hero">
 		{#if recipe.image_url}
 			<RecipeImage recipeId={recipe.id} imageUrl={recipe.image_url} alt={recipe.title} class="recipe-hero-img" loading="eager" />
 			<div class="recipe-hero-overlay"></div>
