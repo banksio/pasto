@@ -716,7 +716,7 @@ wheels = [
 
 [[package]]
 name = "pasto-server"
-version = "0.7.0"
+version = "0.7.1"
 source = { virtual = "." }
 dependencies = [
     { name = "boto3" },

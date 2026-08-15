@@ -71,6 +71,65 @@ def create_db_and_tables() -> None:
         raise
 
 
+def backfill_recipe_images() -> None:
+    """
+    Scans recipes in the database and automatically backfills/ingests missing thumbnails
+    and micro-LQIPs for any recipes that have image_url.
+    """
+    from sqlmodel import select
+    from app.models.recipe import Recipe
+    from app.services.recipe_service import RecipeService
+
+    logger.info("Checking for recipes requiring image backfill / thumbnail generation...")
+    try:
+        with Session(engine) as session:
+            recipes = session.exec(select(Recipe)).all()
+            updated_count = 0
+            for recipe in recipes:
+                if not recipe.image_url:
+                    continue
+                needs_backfill = (
+                    recipe.image_thumbnail is None
+                    or recipe.thumbnail_url is None
+                    or recipe.image_url.startswith(("http://", "https://", "data:"))
+                )
+                if needs_backfill:
+                    try:
+                        img_url, thumb_url, lqip = RecipeService._ingest_image_if_needed(
+                            recipe.image_url, recipe.thumbnail_url, recipe.image_thumbnail
+                        )
+                        changed = False
+                        if img_url and img_url != recipe.image_url:
+                            recipe.image_url = img_url
+                            changed = True
+                        if thumb_url and thumb_url != recipe.thumbnail_url:
+                            recipe.thumbnail_url = thumb_url
+                            changed = True
+                        if lqip and lqip != recipe.image_thumbnail:
+                            recipe.image_thumbnail = lqip
+                            changed = True
+                        if changed:
+                            session.add(recipe)
+                            updated_count += 1
+                    except Exception as err:
+                        logger.warning(
+                            "Failed to backfill image for recipe '%s' (%s): %s",
+                            recipe.title,
+                            recipe.id,
+                            str(err),
+                        )
+            if updated_count > 0:
+                session.commit()
+                logger.info(
+                    "Successfully backfilled %d recipes with thumbnails and micro-LQIPs.",
+                    updated_count,
+                )
+            else:
+                logger.info("All recipe images are up to date.")
+    except Exception as e:
+        logger.warning("Recipe image backfill check encountered an error: %s", str(e))
+
+
 def get_session():
     logger.debug("Opening a new database session...")
     with Session(engine) as session:

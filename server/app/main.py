@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.db import create_db_and_tables
+from app.db import backfill_recipe_images, create_db_and_tables
 from app.logging_config import setup_logging
 from app.routers.images import router as images_router
 from app.routers.recipes import router as recipes_router
@@ -40,6 +40,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Pasto API backend...")
     create_db_and_tables()
     logger.info("Database initialized and tables verified.")
+    backfill_recipe_images()
     yield
     # Shutdown actions
     logger.info("Shutting down Pasto API backend...")
