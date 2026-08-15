@@ -34,27 +34,42 @@
 		}
 	});
 
-	function handleOcrParsed(data: any) {
+	function handleOcrParsed(data: Record<string, unknown>) {
 		if (!recipe) return;
-		
+
 		recipe = {
 			...recipe,
-			title: data.title || recipe.title,
-			description: data.description !== undefined ? data.description : recipe.description,
-			prep_time_minutes: data.prep_time_minutes != null ? Number(data.prep_time_minutes) : recipe.prep_time_minutes,
-			cook_time_minutes: data.cook_time_minutes != null ? Number(data.cook_time_minutes) : recipe.cook_time_minutes,
+			title: typeof data.title === 'string' ? data.title : recipe.title,
+			description:
+				data.description !== undefined
+					? typeof data.description === 'string'
+						? data.description
+						: null
+					: recipe.description,
+			prep_time_minutes:
+				data.prep_time_minutes != null ? Number(data.prep_time_minutes) : recipe.prep_time_minutes,
+			cook_time_minutes:
+				data.cook_time_minutes != null ? Number(data.cook_time_minutes) : recipe.cook_time_minutes,
 			servings: data.servings != null ? Number(data.servings) : recipe.servings,
-			calories_per_serving: data.calories_per_serving != null ? Number(data.calories_per_serving) : recipe.calories_per_serving,
-			ingredients: Array.isArray(data.ingredients) && data.ingredients.length > 0
-				? data.ingredients.map((ing: any) => ({
-						quantity: ing.quantity != null ? Number(ing.quantity) : null,
-						unit: ing.unit || '',
-						name: ing.name || ''
-					}))
-				: recipe.ingredients,
-			instructions: Array.isArray(data.instructions) && data.instructions.length > 0
-				? data.instructions.map(String)
-				: recipe.instructions
+			calories_per_serving:
+				data.calories_per_serving != null
+					? Number(data.calories_per_serving)
+					: recipe.calories_per_serving,
+			ingredients:
+				Array.isArray(data.ingredients) && data.ingredients.length > 0
+					? data.ingredients.map((ing) => {
+							const item = ing && typeof ing === 'object' ? (ing as Record<string, unknown>) : {};
+							return {
+								quantity: item.quantity != null ? Number(item.quantity) : null,
+								unit: typeof item.unit === 'string' ? item.unit : '',
+								name: typeof item.name === 'string' ? item.name : ''
+							};
+						})
+					: recipe.ingredients,
+			instructions:
+				Array.isArray(data.instructions) && data.instructions.length > 0
+					? data.instructions.map(String)
+					: recipe.instructions
 		};
 
 		showOcrModal = false;
@@ -70,7 +85,16 @@
 	<div class="page-content">
 		<div class="page-toolbar">
 			<a href="/recipe/{$page.params.id}" class="toolbar-btn">
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+				<svg
+					width="14"
+					height="14"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
 					<line x1="19" y1="12" x2="5" y2="12"></line>
 					<polyline points="12 19 5 12 12 5"></polyline>
 				</svg>
@@ -78,11 +102,24 @@
 			</a>
 
 			{#if recipe && !loading}
-				<button type="button" class="toolbar-btn ocr-btn" onclick={() => showOcrModal = !showOcrModal}>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-						<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-						<polyline points="14 2 14 8 20 8"/>
-						<circle cx="12" cy="13" r="3"/>
+				<button
+					type="button"
+					class="toolbar-btn ocr-btn"
+					onclick={() => (showOcrModal = !showOcrModal)}
+				>
+					<svg
+						width="14"
+						height="14"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+						<polyline points="14 2 14 8 20 8" />
+						<circle cx="12" cy="13" r="3" />
 					</svg>
 					<span>{showOcrModal ? 'Close Scanner' : 'Re-scan Photo'}</span>
 				</button>
@@ -97,7 +134,7 @@
 		{#if ocrNotice}
 			<div class="ocr-notice">
 				<span>{ocrNotice}</span>
-				<button type="button" class="ocr-notice-close" onclick={() => ocrNotice = null}>✕</button>
+				<button type="button" class="ocr-notice-close" onclick={() => (ocrNotice = null)}>✕</button>
 			</div>
 		{/if}
 
@@ -114,7 +151,17 @@
 		{:else if error}
 			<div class="error-container">
 				<div class="error-card">
-					<svg class="error-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<svg
+						class="error-icon"
+						width="32"
+						height="32"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
 						<circle cx="12" cy="12" r="10"></circle>
 						<line x1="12" y1="8" x2="12" y2="12"></line>
 						<line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -251,7 +298,9 @@
 	}
 
 	@keyframes spin {
-		to { transform: rotate(360deg); }
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	@media (prefers-color-scheme: dark) {

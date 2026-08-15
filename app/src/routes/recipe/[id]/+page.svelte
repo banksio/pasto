@@ -3,10 +3,18 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { isAuthenticated, getAccessToken, getApiUrl } from '$lib/auth';
-	import { getLocalRecipe, deleteLocalRecipe, fetchRemotePublicRecipe, saveLocalRecipe, type Recipe } from '$lib/db';
+	import {
+		getLocalRecipe,
+		deleteLocalRecipe,
+		fetchRemotePublicRecipe,
+		saveLocalRecipe,
+		type Recipe
+	} from '$lib/db';
 	import { formatIngredientDisplay } from '$lib/ingredients';
 	import ServingsScaler from '$lib/components/ServingsScaler.svelte';
 	import RecipeImage from '$lib/components/RecipeImage.svelte';
+
+	import { SvelteSet } from 'svelte/reactivity';
 
 	const id = $page.params.id as string;
 
@@ -23,16 +31,14 @@
 	let scaleFactor = $derived(recipe ? targetServings / (recipe.servings || 2) : 1);
 
 	// Track checked ingredients
-	let checkedIngredients = $state<Set<number>>(new Set());
+	let checkedIngredients = new SvelteSet<number>();
 
 	function toggleIngredient(index: number) {
-		const next = new Set(checkedIngredients);
-		if (next.has(index)) {
-			next.delete(index);
+		if (checkedIngredients.has(index)) {
+			checkedIngredients.delete(index);
 		} else {
-			next.add(index);
+			checkedIngredients.add(index);
 		}
-		checkedIngredients = next;
 	}
 
 	async function loadRecipe() {
@@ -214,8 +220,16 @@
 {:else}
 	<!-- Hero image — pulled up behind the navbar via negative margin -->
 	<div class="recipe-hero" data-view-transition="recipe-hero">
-		{#if recipe.image_url}
-			<RecipeImage recipeId={recipe.id} imageUrl={recipe.image_url} alt={recipe.title} class="recipe-hero-img" loading="eager" />
+		{#if recipe.image_url || recipe.thumbnail_url || recipe.image_thumbnail}
+			<RecipeImage
+				recipeId={recipe.id}
+				imageUrl={recipe.image_url}
+				thumbnailUrl={recipe.thumbnail_url}
+				imageThumbnail={recipe.image_thumbnail}
+				alt={recipe.title}
+				class="recipe-hero-img"
+				loading="eager"
+			/>
 			<div class="recipe-hero-overlay"></div>
 		{:else}
 			<div class="recipe-hero-placeholder">
@@ -261,14 +275,19 @@
 				{/if}
 
 				<!-- Public Share Link Button -->
-				<button
-					type="button"
-					class="toolbar-btn"
-					onclick={handleShare}
-					title="Copy shareable link"
-				>
-					<svg class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+				<button type="button" class="toolbar-btn" onclick={handleShare} title="Copy shareable link">
+					<svg
+						class="w-3.5 h-3.5 text-teal-600 dark:text-teal-400"
+						fill="none"
+						stroke="currentColor"
+						viewBox="0 0 24 24"
+					>
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2"
+							d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+						/>
 					</svg>
 					<span>Share</span>
 				</button>
@@ -309,7 +328,9 @@
 				<div class="flex items-center gap-2 mb-1 flex-wrap">
 					<h1 class="recipe-title">{recipe.title}</h1>
 					{#if recipe.is_public}
-						<span class="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-950/60 text-[#147A73] dark:text-teal-400 rounded-full shrink-0">
+						<span
+							class="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-950/60 text-[#147A73] dark:text-teal-400 rounded-full shrink-0"
+						>
 							Public Recipe
 						</span>
 					{/if}
@@ -326,9 +347,20 @@
 				disabled={isImporting || isImported}
 			>
 				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2"
+						d="M12 4v16m8-8H4"
+					/>
 				</svg>
-				<span>{isImported ? 'Saved to My Recipes' : isImporting ? 'Saving…' : 'Save to My Recipes'}</span>
+				<span
+					>{isImported
+						? 'Saved to My Recipes'
+						: isImporting
+							? 'Saving…'
+							: 'Save to My Recipes'}</span
+				>
 			</button>
 		</header>
 

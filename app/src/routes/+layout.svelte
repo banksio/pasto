@@ -25,7 +25,6 @@
 	let { children } = $props();
 
 	// Component reactive state
-	let isOnline = $state(true);
 	let localSearchValue = $state('');
 
 	// Version states
@@ -38,23 +37,20 @@
 
 	// PWA update states
 	let needRefresh = $state(false);
-	let updateServiceWorker: (reloadPage?: boolean) => Promise<void> = async () => {};
+	let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null = null;
 
-	// Debounce search input to keep main thread smooth
-	let searchTimeout: ReturnType<typeof setTimeout> | undefined;
+	let searchDebounceTimer: ReturnType<typeof setTimeout>;
+
 	function handleSearchInput(e: Event) {
 		const val = (e.target as HTMLInputElement).value;
 		localSearchValue = val;
-		clearTimeout(searchTimeout);
-		searchTimeout = setTimeout(() => {
+		clearTimeout(searchDebounceTimer);
+		searchDebounceTimer = setTimeout(() => {
 			searchQuery.set(val);
 		}, 100);
 	}
 
 	function updateConnectionStatus() {
-		if (typeof navigator !== 'undefined') {
-			isOnline = navigator.onLine;
-		}
 		if ($isAuthenticated) {
 			syncStore.triggerSync();
 		}
@@ -81,10 +77,6 @@
 	}
 
 	onMount(() => {
-		if (typeof navigator !== 'undefined') {
-			isOnline = navigator.onLine;
-		}
-
 		window.addEventListener('online', updateConnectionStatus, { passive: true });
 		window.addEventListener('offline', updateConnectionStatus, { passive: true });
 
@@ -158,8 +150,12 @@
 
 <!-- Subtle, non-intrusive ambient background refresh indicator line at top of viewport -->
 {#if $syncStore.status === 'syncing' || $authRefreshing}
-	<div class="fixed top-0 left-0 right-0 h-0.5 bg-teal-200/40 dark:bg-teal-900/40 z-[100] overflow-hidden pointer-events-none">
-		<div class="h-full bg-[#147A73] dark:bg-teal-400 w-full animate-refresh-pulse origin-left"></div>
+	<div
+		class="fixed top-0 left-0 right-0 h-0.5 bg-teal-200/40 dark:bg-teal-900/40 z-[100] overflow-hidden pointer-events-none"
+	>
+		<div
+			class="h-full bg-[#147A73] dark:bg-teal-400 w-full animate-refresh-pulse origin-left"
+		></div>
 	</div>
 {/if}
 
@@ -188,9 +184,16 @@
 				<div
 					class="w-full mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl text-left flex flex-col gap-2"
 				>
-					<div class="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold text-xs">
+					<div
+						class="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold text-xs"
+					>
 						<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+							/>
 						</svg>
 						<span>Connection Notice</span>
 					</div>
@@ -253,7 +256,10 @@
 		data-view-transition="header-bg"
 		class="absolute top-0 left-0 right-0 z-40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-slate-200/50 dark:border-zinc-700/40 rounded-b-[24px] shadow-sm transition-colors duration-300 gpu-layer"
 	>
-		<div data-view-transition="main-header" class="max-w-7xl mx-auto px-6 sm:px-8 h-16 flex items-center justify-between">
+		<div
+			data-view-transition="main-header"
+			class="max-w-7xl mx-auto px-6 sm:px-8 h-16 flex items-center justify-between"
+		>
 			<!-- Mobile Variant Header Elements -->
 			<div class="flex items-center justify-between w-full md:hidden">
 				<a
@@ -422,13 +428,18 @@
 			>
 				<span class="flex items-center gap-2">
 					<svg class="w-4 h-4 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2.5"
+							d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+						/>
 					</svg>
 					Update Available
 				</span>
 				<div class="flex items-center gap-1">
 					<button
-						onclick={() => updateServiceWorker(true)}
+						onclick={() => updateServiceWorker?.(true)}
 						class="bg-white text-[#147A73] px-3 py-1.5 rounded-full hover:bg-teal-50 transition-colors shadow-sm active:scale-95 cursor-pointer"
 					>
 						Refresh
@@ -439,7 +450,12 @@
 						aria-label="Dismiss"
 					>
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2.5"
+								d="M6 18L18 6M6 6l12 12"
+							/>
 						</svg>
 					</button>
 				</div>

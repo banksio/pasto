@@ -16,6 +16,8 @@ export interface Recipe {
 	cook_time_minutes: number | null;
 	servings: number | null;
 	image_url: string | null;
+	thumbnail_url?: string | null;
+	image_thumbnail?: string | null; // Micro-LQIP base64 string for zero-delay frame-0 rendering
 	calories_per_serving?: number | null;
 	ingredients: (string | Ingredient)[];
 	instructions: string[];
@@ -57,6 +59,12 @@ function getDB(): Promise<IDBDatabase> {
 
 // Save a recipe to IndexedDB
 export async function saveLocalRecipe(recipe: Recipe): Promise<void> {
+	// If the recipe has an image_thumbnail (micro-LQIP), seed the in-memory cache immediately
+	if (recipe.image_thumbnail) {
+		setCachedBlobUrl(recipe.id, recipe.image_thumbnail);
+		if (recipe.image_url) setCachedBlobUrl(recipe.image_url, recipe.image_thumbnail);
+		if (recipe.thumbnail_url) setCachedBlobUrl(recipe.thumbnail_url, recipe.image_thumbnail);
+	}
 	const db = await getDB();
 	return new Promise((resolve, reject) => {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
@@ -70,25 +78,44 @@ export async function saveLocalRecipe(recipe: Recipe): Promise<void> {
 // Retrieve all recipes from IndexedDB
 export async function getLocalRecipes(): Promise<Recipe[]> {
 	const db = await getDB();
-	return new Promise((resolve, reject) => {
+	const recipes: Recipe[] = await new Promise((resolve, reject) => {
 		const transaction = db.transaction(STORE_NAME, 'readonly');
 		const store = transaction.objectStore(STORE_NAME);
 		const request = store.getAll();
 		request.onsuccess = () => resolve(request.result || []);
 		request.onerror = () => reject(request.error);
 	});
+
+	// Seed in-memory cache synchronously with embedded LQIPs from each recipe
+	for (const recipe of recipes) {
+		if (recipe.image_thumbnail) {
+			setCachedBlobUrl(recipe.id, recipe.image_thumbnail);
+			if (recipe.image_url) setCachedBlobUrl(recipe.image_url, recipe.image_thumbnail);
+			if (recipe.thumbnail_url) setCachedBlobUrl(recipe.thumbnail_url, recipe.image_thumbnail);
+		}
+	}
+
+	return recipes;
 }
 
 // Retrieve a single recipe from IndexedDB
 export async function getLocalRecipe(id: string): Promise<Recipe | null> {
 	const db = await getDB();
-	return new Promise((resolve, reject) => {
+	const recipe: Recipe | null = await new Promise((resolve, reject) => {
 		const transaction = db.transaction(STORE_NAME, 'readonly');
 		const store = transaction.objectStore(STORE_NAME);
 		const request = store.get(id);
 		request.onsuccess = () => resolve(request.result || null);
 		request.onerror = () => reject(request.error);
 	});
+
+	if (recipe?.image_thumbnail) {
+		setCachedBlobUrl(recipe.id, recipe.image_thumbnail);
+		if (recipe.image_url) setCachedBlobUrl(recipe.image_url, recipe.image_thumbnail);
+		if (recipe.thumbnail_url) setCachedBlobUrl(recipe.thumbnail_url, recipe.image_thumbnail);
+	}
+
+	return recipe;
 }
 
 // Delete a single recipe from IndexedDB
@@ -150,7 +177,7 @@ export async function syncRecipes(): Promise<{ success: boolean; offline: boolea
 			await saveLocalRecipe(recipe);
 		}
 
-		// Background caching of recipe images for offline database support
+		// Background caching of lightweight thumbnail images for offline database support
 		cacheRecipeImages(serverRecipes).catch((err) =>
 			console.warn('Failed to pre-cache recipe images:', err)
 		);
@@ -167,11 +194,19 @@ export async function syncRecipes(): Promise<{ success: boolean; offline: boolea
 	}
 }
 
-// In-memory object URL cache mapping image keys/urls to created Object URLs
+// In-memory object URL cache mapping image keys/urls to created Object URLs or base64 LQIPs
 const blobUrlCache = new Map<string, string>();
 
 /**
- * Returns a cached Object URL synchronously if already loaded in memory, or 'error' if it failed.
+ * Sets a cached Object URL or base64 LQIP into the memory cache.
+ */
+export function setCachedBlobUrl(key: string, url: string): void {
+	if (!key || !url) return;
+	blobUrlCache.set(key, url);
+}
+
+/**
+ * Returns a cached Object URL / data URL synchronously if already loaded in memory, or 'error' if it failed.
  */
 export function getCachedBlobUrl(key: string | null | undefined): string | null {
 	if (!key) return null;
@@ -184,7 +219,9 @@ export function getCachedBlobUrl(key: string | null | undefined): string | null 
 export async function loadAndCacheImageBlob(key: string): Promise<string | null> {
 	if (!key) return null;
 	const existing = blobUrlCache.get(key);
-	if (existing) return existing === 'error' ? null : existing;
+	if (existing && !existing.startsWith('data:')) {
+		return existing === 'error' ? null : existing;
+	}
 
 	try {
 		let blob = await getLocalImageBlob(key);
@@ -212,9 +249,6 @@ export async function loadAndCacheImageBlob(key: string): Promise<string | null>
 		}
 	} catch (e) {
 		console.warn('Failed to load or fetch image blob:', e);
-		// For external URLs that fail CORS, we can't store them in IndexedDB.
-		// But we CAN store the original URL string in our memory cache so that
-		// subsequent renders know they don't need to await the network fetch and can render immediately.
 		if (key.startsWith('http://') || key.startsWith('https://')) {
 			blobUrlCache.set(key, key);
 			return key;
@@ -225,13 +259,14 @@ export async function loadAndCacheImageBlob(key: string): Promise<string | null>
 
 /**
  * Pre-populates the in-memory object URL cache for a list of recipes.
- * Await this before rendering a list of recipes to guarantee synchronous, instant image rendering without flashes.
+ * Asynchronously loads local cached blobs without blocking UI render.
  */
 export async function preloadRecipeImagesToMemory(recipes: Recipe[]): Promise<void> {
 	if (typeof window === 'undefined') return;
 	const promises = recipes.map(async (recipe) => {
-		if (recipe.image_url) {
-			await loadAndCacheImageBlob(recipe.image_url);
+		const targetUrl = recipe.thumbnail_url || recipe.image_url;
+		if (targetUrl) {
+			await loadAndCacheImageBlob(targetUrl);
 		}
 	});
 	await Promise.allSettled(promises);
@@ -265,37 +300,37 @@ export async function getLocalImageBlob(key: string): Promise<Blob | null> {
 	});
 }
 
-// Pre-fetch and cache remote images in IndexedDB for offline access
+// Pre-fetch and cache remote images (prioritizing lightweight ~20KB thumbnails) in IndexedDB for offline access
 export async function cacheRecipeImages(recipes: Recipe[]): Promise<void> {
 	if (typeof window === 'undefined' || !navigator.onLine) return;
 
 	for (const recipe of recipes) {
-		if (!recipe.image_url) continue;
+		const targetUrl = recipe.thumbnail_url || recipe.image_url;
+		if (!targetUrl) continue;
 
 		try {
-			const existing = await getLocalImageBlob(recipe.image_url);
+			const existing = await getLocalImageBlob(targetUrl);
 			if (existing) {
-				if (!blobUrlCache.has(recipe.image_url)) {
+				if (!blobUrlCache.has(targetUrl)) {
 					const objectUrl = URL.createObjectURL(existing);
-					blobUrlCache.set(recipe.image_url, objectUrl);
+					blobUrlCache.set(targetUrl, objectUrl);
 					blobUrlCache.set(recipe.id, objectUrl);
 				}
 				continue;
 			}
 
-			// Fetch remote image and cache blob
+			// Fetch remote image (thumbnail) and cache blob
 			const baseUrl = getApiUrl().replace(/\/api\/?$/, '');
-			const fullUrl = recipe.image_url.startsWith('/')
-				? `${baseUrl}${recipe.image_url}`
-				: recipe.image_url;
+			const fullUrl = targetUrl.startsWith('/') ? `${baseUrl}${targetUrl}` : targetUrl;
 
 			const response = await fetch(fullUrl);
 			if (response.ok) {
 				const blob = await response.blob();
 				const objectUrl = URL.createObjectURL(blob);
-				blobUrlCache.set(recipe.image_url, objectUrl);
+				blobUrlCache.set(targetUrl, objectUrl);
 				blobUrlCache.set(recipe.id, objectUrl);
-				await saveLocalImageBlob(recipe.image_url, blob);
+				if (recipe.image_url) blobUrlCache.set(recipe.image_url, objectUrl);
+				await saveLocalImageBlob(targetUrl, blob);
 				await saveLocalImageBlob(recipe.id, blob);
 			}
 		} catch (err) {

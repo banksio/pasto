@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { getLocalRecipes, saveLocalRecipe, preloadRecipeImagesToMemory, type Recipe } from '$lib/db';
+	import {
+		getLocalRecipes,
+		saveLocalRecipe,
+		preloadRecipeImagesToMemory,
+		type Recipe
+	} from '$lib/db';
 	import { MOCK_RECIPES } from '$lib/mockRecipes';
 	import { searchQuery } from '$lib/searchStore';
 	import HeroBanner from '$lib/components/HeroBanner.svelte';
@@ -36,16 +41,21 @@
 				fetched = await getLocalRecipes();
 			}
 
-			// Preload images to memory cache before rendering grid to prevent flash/grey boxes
-			await preloadRecipeImagesToMemory(fetched);
-
 			recipes = fetched;
+			isLoadingRecipes = false;
 
 			if (recipes.length > 0 && !heroRecipe) {
-				const withImages = recipes.filter((r) => r.image_url);
+				const withImages = recipes.filter(
+					(r) => r.image_url || r.thumbnail_url || r.image_thumbnail
+				);
 				const pool = withImages.length > 0 ? withImages : recipes;
 				heroRecipe = pool[Math.floor(Math.random() * pool.length)];
 			}
+
+			// Preload full / thumbnail images to memory cache in background
+			preloadRecipeImagesToMemory(fetched).catch((err) =>
+				console.warn('Background image preloading failed:', err)
+			);
 		} catch (err) {
 			console.error('Failed to load local recipes:', err);
 		} finally {
