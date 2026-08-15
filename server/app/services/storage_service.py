@@ -1,6 +1,8 @@
 import logging
+
 import boto3
 from botocore.exceptions import ClientError
+
 from app.config import settings
 
 logger = logging.getLogger("pasto")
@@ -9,7 +11,7 @@ logger = logging.getLogger("pasto")
 class StorageService:
     """
     Manages interaction with Garage S3 object storage using boto3.
-    Stores and retrieves image variants (.jxl, .avif, .jpg).
+    Stores and retrieves image variants (.jxl, .avif, .jpg, .thumb.jpg).
     """
 
     _s3_client = None
@@ -34,10 +36,17 @@ class StorageService:
             logger.info("S3 bucket '%s' exists.", settings.s3_bucket_name)
         except ClientError:
             try:
-                logger.info("S3 bucket '%s' does not exist. Creating...", settings.s3_bucket_name)
+                logger.info(
+                    "S3 bucket '%s' does not exist. Creating...",
+                    settings.s3_bucket_name,
+                )
                 client.create_bucket(Bucket=settings.s3_bucket_name)
             except Exception as err:
-                logger.warning("Could not auto-create S3 bucket '%s': %s", settings.s3_bucket_name, str(err))
+                logger.warning(
+                    "Could not auto-create S3 bucket '%s': %s",
+                    settings.s3_bucket_name,
+                    str(err),
+                )
 
     @classmethod
     def store_image_variants(cls, image_id: str, variants: dict[str, bytes]) -> None:
@@ -51,12 +60,25 @@ class StorageService:
             "jpeg": "image/jpeg",
             "png": "image/png",
             "webp": "image/webp",
+            "thumb": "image/jpeg",
+            "thumb.jpg": "image/jpeg",
         }
 
+        # Store unique files
+        seen_keys = set()
         for ext, content_bytes in variants.items():
-            key = f"{image_id}.{ext}"
-            mime = mime_types.get(ext.lower(), "application/octet-stream")
-            logger.info("Uploading object '%s' (%d bytes) to S3...", key, len(content_bytes))
+            key = (
+                f"{image_id}.{ext}"
+                if not ext.startswith("thumb")
+                else f"{image_id}.thumb.jpg"
+            )
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            mime = mime_types.get(ext.lower(), "image/jpeg")
+            logger.info(
+                "Uploading object '%s' (%d bytes) to S3...", key, len(content_bytes)
+            )
             client.put_object(
                 Bucket=settings.s3_bucket_name,
                 Key=key,
@@ -67,16 +89,21 @@ class StorageService:
     @classmethod
     def get_image_variant(cls, image_id: str, ext: str) -> tuple[bytes, str]:
         client = cls.get_client()
-        key = f"{image_id}.{ext}"
-        mime_types = {
-            "jxl": "image/jxl",
-            "avif": "image/avif",
-            "jpg": "image/jpeg",
-            "jpeg": "image/jpeg",
-            "png": "image/png",
-            "webp": "image/webp",
-        }
-        mime = mime_types.get(ext.lower(), "image/jpeg")
+        clean_ext = ext.lower()
+        if clean_ext in ("thumb", "thumb.jpg"):
+            key = f"{image_id}.thumb.jpg"
+            mime = "image/jpeg"
+        else:
+            key = f"{image_id}.{clean_ext}"
+            mime_types = {
+                "jxl": "image/jxl",
+                "avif": "image/avif",
+                "jpg": "image/jpeg",
+                "jpeg": "image/jpeg",
+                "png": "image/png",
+                "webp": "image/webp",
+            }
+            mime = mime_types.get(clean_ext, "image/jpeg")
 
         try:
             response = client.get_object(Bucket=settings.s3_bucket_name, Key=key)

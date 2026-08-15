@@ -1,6 +1,7 @@
 import logging
 import uuid
 from typing import Any
+
 from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlmodel import Session
 
@@ -55,7 +56,9 @@ def update_recipe(
     current_user: dict = Depends(get_current_user),
 ) -> Any:
     """Update a recipe's fields, validating ownership."""
-    return RecipeService.update_recipe(session, recipe_id, recipe_in, current_user["id"])
+    return RecipeService.update_recipe(
+        session, recipe_id, recipe_in, current_user["id"]
+    )
 
 
 @router.delete("/{recipe_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -83,7 +86,9 @@ async def ocr_recipe(
         file.filename,
     )
     contents = await file.read()
-    image_url, _ = ImageService.prepare_image_for_ocr(contents, file.content_type or "image/jpeg")
+    image_url, _ = ImageService.prepare_image_for_ocr(
+        contents, file.content_type or "image/jpeg"
+    )
     return await OpenRouterService.process_recipe_ocr(image_url)
 
 

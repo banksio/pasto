@@ -1,11 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import SQLModel, Session, create_engine
+from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
-from app.main import app
-from app.db import get_session
 from app.auth import get_current_user, get_optional_current_user
+from app.db import get_session
+from app.main import app
 
 TEST_USER_1 = {"id": "user-test-1", "email": "chef1@pasto.app", "name": "Chef One"}
 TEST_USER_2 = {"id": "user-test-2", "email": "chef2@pasto.app", "name": "Chef Two"}

@@ -1,9 +1,11 @@
 import logging
+
 import httpx
 import jwt
-from jwt.exceptions import PyJWTError
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt.exceptions import PyJWTError
+
 from app.config import settings
 
 logger = logging.getLogger("pasto")
@@ -51,7 +53,7 @@ class OIDCValidator:
             )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to fetch OIDC configuration from {discovery_url}: {str(e)}",
+                detail=f"Failed to fetch OIDC configuration from {discovery_url}: {e!s}",
             )
 
     def validate_token(
@@ -125,7 +127,7 @@ class OIDCValidator:
             logger.warning("Token validation failed: %s", str(e))
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Token validation failed: {str(e)}",
+                detail=f"Token validation failed: {e!s}",
             )
 
 
@@ -177,4 +179,3 @@ def get_optional_current_user(
     except Exception as e:
         logger.debug("Optional authentication token check failed: %s", e)
         return None
-

@@ -113,9 +113,7 @@ def test_public_recipe_sharing(client, set_user):
 
     # 4. User 1 updates recipe to is_public=False
     set_user(TEST_USER_1)
-    update_resp = client.put(
-        f"/api/v1/recipes/{recipe_id}", json={"is_public": False}
-    )
+    update_resp = client.put(f"/api/v1/recipes/{recipe_id}", json={"is_public": False})
     assert update_resp.status_code == 200
     assert update_resp.json()["is_public"] is False
 
@@ -124,3 +122,36 @@ def test_public_recipe_sharing(client, set_user):
     u2_get_private = client.get(f"/api/v1/recipes/{recipe_id}")
     assert u2_get_private.status_code == 403
 
+
+def test_recipe_image_ingestion_and_thumbnails(client, set_user):
+    import base64
+    import io
+    from unittest.mock import patch
+
+    from PIL import Image
+
+    # Generate a sample 100x100 base64 jpeg
+    img = Image.new("RGB", (100, 100), color="blue")
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    b64_str = (
+        f"data:image/jpeg;base64,{base64.b64encode(buf.getvalue()).decode('utf-8')}"
+    )
+
+    set_user(TEST_USER_1)
+    with patch(
+        "app.services.storage_service.StorageService.store_image_variants"
+    ) as mock_store:
+        payload = {
+            "title": "Blueberry Smoothie",
+            "description": "Tasty smoothie",
+            "image_url": b64_str,
+        }
+        res = client.post("/api/v1/recipes/", json=payload)
+        assert res.status_code == 201
+        data = res.json()
+        assert data["title"] == "Blueberry Smoothie"
+        assert data["image_url"].startswith("/api/v1/images/")
+        assert data["thumbnail_url"].endswith(".thumb.jpg")
+        assert data["image_thumbnail"].startswith("data:image/jpeg;base64,")
+        assert mock_store.called

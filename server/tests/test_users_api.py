@@ -4,12 +4,13 @@ def test_user_profile(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["user_id"] == "user-test-1"
-    assert "avatar_color" in data
-    original_color = data["avatar_color"]
+    assert data["avatar_color"] is not None
 
     # 2. Update avatar color
     new_color = "#2F5496"
-    update_resp = client.put(f"/api/v1/users/profile?avatar_color={new_color.replace('#', '%23')}")
+    update_resp = client.put(
+        f"/api/v1/users/profile?avatar_color={new_color.replace('#', '%23')}"
+    )
     assert update_resp.status_code == 200
     assert update_resp.json()["avatar_color"] == new_color
 

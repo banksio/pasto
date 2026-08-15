@@ -2,11 +2,12 @@ import json
 import logging
 import re
 import time
+
 import httpx
 from fastapi import HTTPException, status
 
 from app.config import settings
-from app.schemas.ocr import OCRRecipeResponse, CalorieResponse
+from app.schemas.ocr import CalorieResponse, OCRRecipeResponse
 
 logger = logging.getLogger("pasto")
 
@@ -44,7 +45,7 @@ class OpenRouterService:
             '  "servings": number of servings (integer or null),\n'
             '  "ingredients": [\n'
             "    {\n"
-            "      \"quantity\": quantity as float/int/null. Convert fractions to decimals,\n"
+            '      "quantity": quantity as float/int/null. Convert fractions to decimals,\n'
             "      \"unit\": \"unit name (e.g. 'g', 'kg', 'ml', 'l', 'tbsp', 'tsp', 'cups', 'pcs', 'pinch', 'oz', 'lbs' or empty string),\"\n"
             '      "name": "ingredient name (string)"\n'
             "    }\n"
@@ -79,7 +80,9 @@ class OpenRouterService:
         }
 
         start_time = time.perf_counter()
-        logger.info("Querying OpenRouter API for OCR using model: %s", settings.openrouter_model)
+        logger.info(
+            "Querying OpenRouter API for OCR using model: %s", settings.openrouter_model
+        )
 
         async with httpx.AsyncClient() as client:
             try:
@@ -91,23 +94,32 @@ class OpenRouterService:
                 )
                 response.raise_for_status()
                 result = response.json()
-                logger.info("OpenRouter OCR response returned in %.2fs", time.perf_counter() - start_time)
+                logger.info(
+                    "OpenRouter OCR response returned in %.2fs",
+                    time.perf_counter() - start_time,
+                )
             except httpx.HTTPStatusError as e:
                 err_detail = e.response.text
                 try:
                     err_detail = e.response.json()
                 except Exception:
                     pass
-                logger.error("OpenRouter API HTTP error %d: %s", e.response.status_code, err_detail)
+                logger.error(
+                    "OpenRouter API HTTP error %d: %s",
+                    e.response.status_code,
+                    err_detail,
+                )
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail=f"OpenRouter API returned error: {err_detail}",
                 )
             except Exception as e:
-                logger.error("Communication with OpenRouter failed: %s", str(e), exc_info=True)
+                logger.error(
+                    "Communication with OpenRouter failed: %s", str(e), exc_info=True
+                )
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f"Failed to communicate with OpenRouter: {str(e)}",
+                    detail=f"Failed to communicate with OpenRouter: {e!s}",
                 )
 
         try:
@@ -122,11 +134,13 @@ class OpenRouterService:
             logger.error("Failed to parse OCR response: %s", str(e), exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Failed to parse JSON response from model: {str(e)}",
+                detail=f"Failed to parse JSON response from model: {e!s}",
             )
 
     @classmethod
-    async def estimate_calories(cls, title: str, ingredients: list[str], servings: int | None) -> CalorieResponse:
+    async def estimate_calories(
+        cls, title: str, ingredients: list[str], servings: int | None
+    ) -> CalorieResponse:
         cls._check_api_key()
 
         if not ingredients:
@@ -147,7 +161,7 @@ class OpenRouterService:
             f"and return the estimated calories per serving as an integer.\n"
             f"Output ONLY a valid JSON object in this format:\n"
             f"{{\n"
-            f"  \"calories_per_serving\": 450\n"
+            f'  "calories_per_serving": 450\n'
             f"}}\n"
             f"Do not include any extra text, code block fences, or explanation. Only return the raw JSON."
         )
@@ -178,23 +192,34 @@ class OpenRouterService:
                 )
                 response.raise_for_status()
                 result = response.json()
-                logger.info("Calorie estimation returned in %.2fs", time.perf_counter() - start_time)
+                logger.info(
+                    "Calorie estimation returned in %.2fs",
+                    time.perf_counter() - start_time,
+                )
             except httpx.HTTPStatusError as e:
                 err_detail = e.response.text
                 try:
                     err_detail = e.response.json()
                 except Exception:
                     pass
-                logger.error("Calorie estimation API error %d: %s", e.response.status_code, err_detail)
+                logger.error(
+                    "Calorie estimation API error %d: %s",
+                    e.response.status_code,
+                    err_detail,
+                )
                 raise HTTPException(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail=f"OpenRouter API returned error: {err_detail}",
                 )
             except Exception as e:
-                logger.error("Failed to connect to OpenRouter for calories: %s", str(e), exc_info=True)
+                logger.error(
+                    "Failed to connect to OpenRouter for calories: %s",
+                    str(e),
+                    exc_info=True,
+                )
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f"Failed to communicate with OpenRouter: {str(e)}",
+                    detail=f"Failed to communicate with OpenRouter: {e!s}",
                 )
 
         try:
@@ -209,5 +234,5 @@ class OpenRouterService:
             logger.error("Failed to parse calorie response: %s", str(e))
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Failed to parse calorie estimation response: {str(e)}",
+                detail=f"Failed to parse calorie estimation response: {e!s}",
             )

@@ -1,6 +1,7 @@
 import logging
 import random
 from typing import Any
+
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 

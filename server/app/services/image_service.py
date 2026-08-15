@@ -1,6 +1,7 @@
 import base64
 import io
 import logging
+
 from PIL import Image
 
 logger = logging.getLogger("pasto")
@@ -8,7 +9,9 @@ logger = logging.getLogger("pasto")
 
 class ImageService:
     @staticmethod
-    def prepare_image_for_ocr(contents: bytes, original_mime_type: str = "image/jpeg") -> tuple[str, str]:
+    def prepare_image_for_ocr(
+        contents: bytes, original_mime_type: str = "image/jpeg"
+    ) -> tuple[str, str]:
         """
         Strips EXIF metadata from image bytes using Pillow, and converts to a base64 data URL.
         Returns a tuple of (data_url, mime_type).

@@ -3,8 +3,10 @@ import time
 import tomllib
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.config import settings
 from app.db import create_db_and_tables
 from app.logging_config import setup_logging
