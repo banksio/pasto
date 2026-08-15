@@ -31,6 +31,7 @@ export interface Recipe {
 const DB_VERSION = 2;
 const STORE_NAME = 'recipes';
 const STORE_IMAGES = 'images';
+const STORAGE_CACHE_KEY = 'pasto_recipes_cache';
 
 function getDBName(): string {
 	if (typeof window !== 'undefined' && localStorage.getItem('pasto_guest_mode') === 'true') {
@@ -57,6 +58,44 @@ function getDB(): Promise<IDBDatabase> {
 	});
 }
 
+/**
+ * Returns synchronously cached recipes from localStorage for 0ms frame-0 initial paint.
+ * Also seeds in-memory LQIP cache immediately.
+ */
+export function getSynchronousCachedRecipes(): Recipe[] {
+	if (typeof window === 'undefined') return [];
+	try {
+		const raw = localStorage.getItem(STORAGE_CACHE_KEY);
+		if (!raw) return [];
+		const parsed: Recipe[] = JSON.parse(raw);
+		if (Array.isArray(parsed)) {
+			for (const r of parsed) {
+				if (r.image_thumbnail) {
+					setCachedBlobUrl(r.id, r.image_thumbnail);
+					if (r.image_url) setCachedBlobUrl(r.image_url, r.image_thumbnail);
+					if (r.thumbnail_url) setCachedBlobUrl(r.thumbnail_url, r.image_thumbnail);
+				}
+			}
+			return parsed;
+		}
+	} catch (e) {
+		console.debug('Failed to read synchronous recipes cache:', e);
+	}
+	return [];
+}
+
+/**
+ * Updates the synchronous localStorage snapshot of recipes.
+ */
+function updateSynchronousCache(recipes: Recipe[]): void {
+	if (typeof window === 'undefined') return;
+	try {
+		localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(recipes));
+	} catch (e) {
+		console.debug('Failed to update synchronous recipes cache:', e);
+	}
+}
+
 // Save a recipe to IndexedDB
 export async function saveLocalRecipe(recipe: Recipe): Promise<void> {
 	// If the recipe has an image_thumbnail (micro-LQIP), seed the in-memory cache immediately
@@ -66,13 +105,17 @@ export async function saveLocalRecipe(recipe: Recipe): Promise<void> {
 		if (recipe.thumbnail_url) setCachedBlobUrl(recipe.thumbnail_url, recipe.image_thumbnail);
 	}
 	const db = await getDB();
-	return new Promise((resolve, reject) => {
+	await new Promise<void>((resolve, reject) => {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
 		const store = transaction.objectStore(STORE_NAME);
 		const request = store.put(recipe);
 		request.onsuccess = () => resolve();
 		request.onerror = () => reject(request.error);
 	});
+
+	// Sync updated list to synchronous cache
+	const all = await getLocalRecipes();
+	updateSynchronousCache(all);
 }
 
 // Retrieve all recipes from IndexedDB
@@ -95,6 +138,7 @@ export async function getLocalRecipes(): Promise<Recipe[]> {
 		}
 	}
 
+	updateSynchronousCache(recipes);
 	return recipes;
 }
 
@@ -121,25 +165,29 @@ export async function getLocalRecipe(id: string): Promise<Recipe | null> {
 // Delete a single recipe from IndexedDB
 export async function deleteLocalRecipe(id: string): Promise<void> {
 	const db = await getDB();
-	return new Promise((resolve, reject) => {
+	await new Promise<void>((resolve, reject) => {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
 		const store = transaction.objectStore(STORE_NAME);
 		const request = store.delete(id);
 		request.onsuccess = () => resolve();
 		request.onerror = () => reject(request.error);
 	});
+
+	const all = await getLocalRecipes();
+	updateSynchronousCache(all);
 }
 
 // Clear all local recipe records
 export async function clearLocalRecipes(): Promise<void> {
 	const db = await getDB();
-	return new Promise((resolve, reject) => {
+	await new Promise<void>((resolve, reject) => {
 		const transaction = db.transaction(STORE_NAME, 'readwrite');
 		const store = transaction.objectStore(STORE_NAME);
 		const request = store.clear();
 		request.onsuccess = () => resolve();
 		request.onerror = () => reject(request.error);
 	});
+	updateSynchronousCache([]);
 }
 
 // Synchronize local IndexedDB cache with the remote FastAPI server
@@ -173,9 +221,23 @@ export async function syncRecipes(): Promise<{ success: boolean; offline: boolea
 
 		// 3. Refresh IndexedDB contents
 		await clearLocalRecipes();
-		for (const recipe of serverRecipes) {
-			await saveLocalRecipe(recipe);
-		}
+		const db = await getDB();
+		await new Promise<void>((resolve, reject) => {
+			const transaction = db.transaction(STORE_NAME, 'readwrite');
+			const store = transaction.objectStore(STORE_NAME);
+			for (const recipe of serverRecipes) {
+				store.put(recipe);
+				if (recipe.image_thumbnail) {
+					setCachedBlobUrl(recipe.id, recipe.image_thumbnail);
+					if (recipe.image_url) setCachedBlobUrl(recipe.image_url, recipe.image_thumbnail);
+					if (recipe.thumbnail_url) setCachedBlobUrl(recipe.thumbnail_url, recipe.image_thumbnail);
+				}
+			}
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = () => reject(transaction.error);
+		});
+
+		updateSynchronousCache(serverRecipes);
 
 		// Background caching of lightweight thumbnail images for offline database support
 		cacheRecipeImages(serverRecipes).catch((err) =>

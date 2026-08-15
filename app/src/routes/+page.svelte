@@ -5,6 +5,7 @@
 		getLocalRecipes,
 		saveLocalRecipe,
 		preloadRecipeImagesToMemory,
+		getSynchronousCachedRecipes,
 		type Recipe
 	} from '$lib/db';
 	import { MOCK_RECIPES } from '$lib/mockRecipes';
@@ -13,15 +14,25 @@
 	import FilterSidebar from '$lib/components/FilterSidebar.svelte';
 	import RecipeGrid from '$lib/components/RecipeGrid.svelte';
 
+	// Synchronous initial cache snapshot for true 0ms frame-0 first paint
+	const initialCached = getSynchronousCachedRecipes();
+
+	function pickHero(list: Recipe[]): Recipe | null {
+		if (list.length === 0) return null;
+		const withImages = list.filter((r) => r.image_url || r.thumbnail_url || r.image_thumbnail);
+		const pool = withImages.length > 0 ? withImages : list;
+		return pool[Math.floor(Math.random() * pool.length)];
+	}
+
 	// Component reactive states using Svelte 5 runes
-	let recipes = $state<Recipe[]>([]);
-	let isLoadingRecipes = $state(true);
+	let recipes = $state<Recipe[]>(initialCached);
+	let isLoadingRecipes = $state(initialCached.length === 0);
 
 	// Sidebar filter states
 	let selectedTime = $state<string | null>(null);
 
 	// Selected random hero recipe
-	let heroRecipe = $state<Recipe | null>(null);
+	let heroRecipe = $state<Recipe | null>(pickHero(initialCached));
 
 	// Saved recipes tracker for UI hearts
 	let savedRecipeIds = new SvelteSet<string>();
