@@ -1,6 +1,5 @@
 ---
-activation: glob
-glob: "app/**/*"
+trigger: always_on
 ---
 
 # Frontend Rules

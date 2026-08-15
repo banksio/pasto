@@ -1,6 +1,5 @@
 ---
-activation: glob
-glob: "server/**/*"
+trigger: always_on
 ---
 
 # Python Backend Rules

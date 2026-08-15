@@ -17,7 +17,8 @@ graph TD
     Caddy -->|/| SvelteKit[SvelteKit Frontend]
     Caddy -->|/| PocketID[Pocket ID OIDC Provider]
     
-    FastAPI -->|SQLite| DB[(pasto.db)]
+    FastAPI -->|SQLModel| DB[(pasto.db SQLite)]
+    FastAPI -->|S3 API| Garage[(Garage S3 Storage)]
 ```
 
 ### Component Details
@@ -32,16 +33,24 @@ graph TD
 
 2. **Frontend (SvelteKit)**:
    - Location: [app/](file:///Users/nathan/Local/pasto/app)
-   - Tech Stack: SvelteKit, TypeScript, Bun, Vite.
+   - Tech Stack: SvelteKit, TypeScript, Bun, Vite, TailwindCSS.
    - Port: `5173`
-   - Purpose: User interface for viewing, creating, and scaling recipes.
+   - Purpose: Offline-first PWA for viewing, creating, editing, and scaling recipes.
+   - Image & Caching Architecture:
+     - **Dual-Layer Zero-Delay Progressive Loading**: `RecipeImage.svelte` displays a synchronous micro-LQIP (Low Quality Image Placeholder, base64 ~500 bytes embedded in recipe record) or memory-cached blob on Frame 0, completely eliminating blank flashes and layout shifts.
+     - **Offline Storage**: IndexedDB object store (`images`) caches lightweight compressed thumbnails (`.thumb.jpg`, ~20KB) for all saved and fetched recipes.
+     - **Client-Side Transcoding**: Generates client-side micro-LQIPs and thumbnail blobs instantly when recipes are created or edited.
 
 3. **Backend (FastAPI)**:
    - Location: [server/](file:///Users/nathan/Local/pasto/server)
-   - Tech Stack: Python 3.10+, FastAPI, SQLModel, uv.
+   - Tech Stack: Python 3.10+, FastAPI, SQLModel, Pillow, uv.
    - Port: `8000`
-   - Database: SQLite database stored in `pasto.db`.
-   - Purpose: Exposes REST APIs, manages database interactions, and integrates with the authentication system.
+   - Database: SQLite database stored in `pasto.db` with self-healing column migrations.
+   - Image Ingestion & Transcoding Pipeline:
+     - **Multi-Format Transcoder**: Ingests uploaded files, base64 data URLs, and remote images. Encodes 4 variants: `.thumb.jpg` (480px progressive JPEG), `.jpg` (high-res progressive JPEG), `.avif`, and `.jxl` (when encoder available).
+     - **Micro-LQIP**: Computes ~32px base64 data URIs stored directly in `recipe.image_thumbnail`.
+     - **Auto-Ingestion**: Ingests images into Garage S3 automatically upon recipe creation or update if an external URL or data URI is provided.
+     - **Object Storage**: Integrates with Garage S3 via `StorageService` (`boto3`).
 
 4. **Identity Provider (Pocket ID)**:
    - Deployment: Run as a Docker container.

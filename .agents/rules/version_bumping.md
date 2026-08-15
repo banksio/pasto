@@ -1,5 +1,5 @@
 ---
-activation: always
+trigger: always_on
 ---
 
 # Rule: Version Bumping on Project Changes
